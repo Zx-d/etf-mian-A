@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>重点 ETF 份额 vs A股核心指数</title>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --up: #dc2626;
+      --down: #16a34a;
+      --accent: #2563eb;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px 24px 32px;
+      line-height: 1.4;
+    }
+    .container { max-width: 1360px; margin: 0 auto; }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .title h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+    .title p { font-size: 13px; color: var(--muted); margin-top: 4px; }
+    .controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .badge {
+      font-size: 12px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: #334155;
+      font-weight: 500;
+    }
+    .btn {
+      font-size: 13px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      cursor: pointer;
+      transition: all .15s ease;
+      white-space: nowrap;
+    }
+    .btn:hover { background: #f1f5f9; border-color: #cbd5e1; }
+    .btn.active { background: var(--text); color: #fff; border-color: var(--text); }
+    .summary-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 14px;
+      margin-bottom: 10px;
+      font-size: 13px;
+    }
+    .summary-stats { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; font-variant-numeric: tabular-nums; }
+    .summary-stats strong { font-size: 15px; color: var(--text); }
+    .summary-right { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .group-tabs, .sort-tabs { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+    .divider-v { width: 1px; height: 18px; background: var(--border); }
+    .tab-btn {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: #475569;
+      cursor: pointer;
+      transition: all .15s ease;
+    }
+    .tab-btn:hover { background: #e2e8f0; }
+    .tab-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .sort-tabs .tab-btn.active { background: var(--text); border-color: var(--text); color: #fff; }
+    .grouped-board {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .group-row {
+      display: grid;
+      grid-template-columns: 146px 1fr;
+      gap: 10px;
+      align-items: stretch;
+      background: rgba(255, 255, 255, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 10px;
+    }
+    .group-label-box {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 6px 10px;
+      border-radius: 9px;
+      background: #f8fafc;
+      border: 1px solid #eef2f6;
+      cursor: pointer;
+      transition: all .15s ease;
+    }
+    .group-label-box.active {
+      border-color: var(--grp-color, #2563eb);
+      background: #ffffff;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, .08);
+    }
+    .group-label-box:not(.active) { opacity: 0.65; }
+    .mode-switch {
+      display: inline-flex;
+      background: #f1f5f9;
+      padding: 3px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      gap: 2px;
+    }
+    .mode-btn {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 11px;
+      border-radius: 6px;
+      border: none;
+      background: transparent;
+      color: #475569;
+      cursor: pointer;
+      transition: all .15s ease;
+      white-space: nowrap;
+    }
+    .mode-btn.active {
+      background: #ffffff;
+      color: var(--text);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, .12);
+    }
+    .grp-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+    .group-label-name { font-size: 13px; font-weight: 700; color: var(--text); display: flex; align-items: center; gap: 6px; }
+    .group-label-meta { font-size: 11px; color: var(--muted); margin-top: 3px; font-variant-numeric: tabular-nums; }
+    .group-cards {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 9px;
+      margin-bottom: 12px;
+    }
+    @media (max-width: 1120px) {
+      .group-cards, .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 720px) {
+      .group-row { grid-template-columns: 1fr; }
+      .group-cards, .grid { grid-template-columns: 1fr; }
+      .divider-v { display: none; }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 11px;
+      cursor: pointer;
+      transition: all .15s ease;
+      position: relative;
+      user-select: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .card:hover { border-color: #cbd5e1; transform: translateY(-1px); }
+    .card.active {
+      border-color: var(--text);
+      box-shadow: 0 3px 10px rgba(15, 23, 42, .08);
+      background: #ffffff;
+    }
+    .card:not(.active) { opacity: 0.72; }
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .card-name { display: flex; align-items: center; gap: 5px; font-weight: 600; color: #334155; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+    .card-code { font-variant-numeric: tabular-nums; font-size: 11px; color: #94a3b8; flex-shrink: 0; }
+    .card-mid {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      margin-top: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+    .card-val {
+      font-size: 17px;
+      font-weight: 700;
+      display: flex;
+      align-items: baseline;
+      gap: 3px;
+      white-space: nowrap;
+    }
+    .card-unit { font-size: 11px; font-weight: 500; color: var(--muted); }
+    .card-aum { font-size: 12px; color: #475569; font-weight: 600; white-space: nowrap; }
+    .card-sub {
+      font-size: 11px;
+      color: #64748b;
+      margin-top: 4px;
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .tag-mini {
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: #f1f5f9;
+      color: #475569;
+      margin-left: 4px;
+      font-weight: 500;
+    }
+    .pct-up { color: var(--up); font-weight: 600; }
+    .pct-down { color: var(--down); font-weight: 600; }
+    .pct-flat { color: var(--muted); }
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+      margin-bottom: 12px;
+      background: var(--card);
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .group { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .group-label { font-size: 12px; color: var(--muted); margin-right: 2px; font-weight: 500; }
+    .chart-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 14px 12px;
+      height: 520px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, .03);
+    }
+    .note-bar {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--muted);
+      background: #eef2f6;
+      border-radius: 8px;
+      padding: 8px 12px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .footer {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 10px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .error-banner {
+      display: none;
+      margin-bottom: 14px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: #fef2f2;
+      color: #991b1b;
+      border: 1px solid #fecaca;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="title">
+        <h1>重点 ETF 份额 vs A股核心指数</h1>
+        <p id="updateInfo">正在加载真实数据...</p>
+      </div>
+      <div class="controls">
+        <span class="badge" id="sourceBadge">数据来源：腾讯财经 / 上交所 / 基金季报</span>
+        <label class="btn" style="cursor:pointer;">
+          导入 JSON
+          <input type="file" id="fileInput" accept=".json" style="display:none;" />
+        </label>
+      </div>
+    </div>
+
+    <div class="error-banner" id="errorBanner"></div>
+
+    <div class="summary-bar">
+      <div class="summary-stats" id="summaryStats">正在汇总...</div>
+      <div class="summary-right">
+        <div class="group-tabs" id="groupTabs"></div>
+        <span class="divider-v"></span>
+        <div class="sort-tabs" id="sortTabs">
+          <button class="tab-btn active" data-sort="group">按板块</button>
+          <button class="tab-btn" data-sort="aum">按规模</button>
+          <button class="tab-btn" data-sort="pct">按涨跌</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="cardContainer"></div>
+
+    <div class="toolbar">
+      <div class="group">
+        <span class="group-label">曲线模式：</span>
+        <div class="mode-switch" id="viewModeSwitch">
+          <button class="mode-btn active" data-view="group">板块汇总线</button>
+          <button class="mode-btn" data-view="single">单只 ETF</button>
+        </div>
+      </div>
+      <div class="group" id="indexSwitcher">
+        <span class="group-label">右侧对比指数：</span>
+      </div>
+      <div class="group" id="metricSwitcher">
+        <span class="group-label">ETF 指标：</span>
+        <button class="btn active" data-metric="shares">总份额 (亿份)</button>
+        <button class="btn" data-metric="aum">基金规模 (亿元)</button>
+        <button class="btn" data-metric="norm">复权净值归一(=100)</button>
+        <button class="btn" data-metric="close">收盘价 (元)</button>
+      </div>
+      <div class="group" id="rangeSwitcher">
+        <span class="group-label">时间区间：</span>
+        <button class="btn" data-range="3m">近3月</button>
+        <button class="btn" data-range="1y">近1年</button>
+        <button class="btn" data-range="3y">近3年</button>
+        <button class="btn" data-range="5y">近5年</button>
+        <button class="btn" data-range="2017">2017至今</button>
+        <button class="btn active" data-range="all">全部 (2005至今)</button>
+      </div>
+    </div>
+
+    <div class="chart-box" id="chart"></div>
+
+    <div class="note-bar" id="noteBar">
+      <span>份额口径说明：已覆盖国家队（中央汇金）核心宽基 16 只主力 ETF（四大沪深300ETF全齐、上证50/180、三大中证500、三大中证1000、两大创业板、两大科创50）；历史区间来自真实基金季报，沪市11只ETF叠加2024至今上交所官方月度及近15交易日日频披露值，全部16只均同步最新交易日精确份额；两次披露之间阶梯保持，复权归一采用后复权价格。</span>
+    </div>
+
+    <div class="footer">
+      <span>交互提示：滚轮缩放时间轴 · 拖动底部滑块平移 · 点击上方卡片显示/隐藏 · 双击图表重置缩放</span>
+      <span>部署到 GitHub Pages 后，GitHub Actions 每个工作日北京时间 18:30 自动同步最新数据（本地版需手动运行抓取脚本更新）</span>
+    </div>
+  </div>
+
+  <script>
+    let rawData = null;
+    let selectedView = "group"; // "group" = 板块汇总线, "single" = 单只 ETF
+    let selectedGroups = new Set(["沪深300", "科创50", "创业板", "中证500", "中证1000", "上证宽基"]);
+    let selectedEtfs = new Set(["510300", "510330", "159915", "588000"]);
+    let selectedGroup = "全部";
+    let selectedSort = "group";
+    let selectedIndex = "sh000001";
+    let selectedMetric = "shares";
+    let selectedRange = "all";
+    const GROUP_ORDER = ["沪深300", "科创50", "创业板", "中证500", "中证1000", "上证宽基"];
+    const GROUP_COLORS = {
+      "沪深300": "#2563eb",
+      "科创50": "#0891b2",
+      "创业板": "#dc2626",
+      "中证500": "#059669",
+      "中证1000": "#7c3aed",
+      "上证宽基": "#d97706"
+    };
+    const INDEX_ORDER = ["sh000001", "sh000300", "sh000016", "sz399006", "sh000688", "sh000905"];
+    const chartEl = document.getElementById("chart");
+    const chart = echarts.init(chartEl);
+
+    function showError(msg) {
+      const el = document.getElementById("errorBanner");
+      el.textContent = msg;
+      el.style.display = "block";
+    }
+
+    function hideError() {
+      const el = document.getElementById("errorBanner");
+      el.style.display = "none";
+    }
+
+    function fmtNum(v, digits = 2) {
+      if (v === null || v === undefined || Number.isNaN(Number(v))) return "-";
+      return Number(v).toLocaleString("zh-CN", {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits
+      });
+    }
+
+    async function loadData() {
+      try {
+        const res = await fetch("./etf_data.json?t=" + Date.now());
+        if (!res.ok) throw new Error("未找到同目录下的 etf_data.json (HTTP " + res.status + ")");
+        rawData = await res.json();
+        hideError();
+        updateHeader();
+        renderUI();
+      } catch (err) {
+        document.getElementById("updateInfo").textContent = "未加载到真实数据文件，请先运行抓取脚本或点击右上角“导入 JSON”";
+        showError("加载 ./etf_data.json 失败：" + err.message + "。如果直接双击 HTML 打开，浏览器可能会拦截本地 fetch，请通过本地 HTTP 服务打开或手动导入 JSON。");
+      }
+    }
+
+    function updateHeader() {
+      if (!rawData) return;
+      const asOf = rawData.data_as_of ? `行情截止 ${rawData.data_as_of} · ` : "";
+      const tz = rawData.timezone ? " (北京时间)" : "";
+      document.getElementById("updateInfo").textContent = `${asOf}更新时间：${rawData.updated_at || "未知"}${tz}`;
+      if (rawData.source) {
+        document.getElementById("sourceBadge").textContent = `数据来源：${rawData.source}`;
+      }
+    }
+
+    function renderUI() {
+      if (!rawData) return;
+      renderSummaryAndTabs();
+      renderCards();
+      renderIndexSwitcher();
+      renderChart();
+    }
+
+    function renderSummaryAndTabs() {
+      const etfs = Object.values(rawData.etfs);
+      const totalAum = etfs.reduce((s, e) => s + Number(e.latest_aum_yi || 0), 0);
+      const totalShares = etfs.reduce((s, e) => s + Number(e.latest_share_yi || 0), 0);
+      const selInfo = selectedView === "group"
+        ? `已选 <strong>${selectedGroups.size}</strong> 个板块 (${fmtNum(etfs.filter(e => selectedGroups.has(e.group || "其他")).reduce((s, e) => s + Number(e.latest_aum_yi || 0), 0), 1)}亿)`
+        : `已选 <strong>${selectedEtfs.size}</strong> 只 (${fmtNum(etfs.filter(e => selectedEtfs.has(e.code)).reduce((s, e) => s + Number(e.latest_aum_yi || 0), 0), 1)}亿)`;
+      document.getElementById("summaryStats").innerHTML =
+        `<span>共 <strong>${etfs.length}</strong> 只核心ETF</span>` +
+        `<span>合计规模 <strong>${fmtNum(totalAum, 1)}</strong> 亿元 (${(totalAum / 10000).toFixed(2)}万亿)</span>` +
+        `<span>合计份额 <strong>${fmtNum(totalShares, 1)}</strong> 亿份</span>` +
+        `<span>${selInfo}</span>`;
+
+      const groups = ["全部", ...GROUP_ORDER.filter(g => etfs.some(e => e.group === g)), ...new Set(etfs.map(e => e.group || "其他").filter(g => !GROUP_ORDER.includes(g)))];
+      const tabBox = document.getElementById("groupTabs");
+      tabBox.innerHTML = "";
+      groups.forEach(g => {
+        const b = document.createElement("button");
+        b.className = "tab-btn" + (selectedGroup === g ? " active" : "");
+        b.textContent = g;
+        b.onclick = () => {
+          selectedGroup = g;
+          if (g !== "全部") {
+            const members = etfs.filter(e => (e.group || "其他") === g);
+            if (members.length) {
+              selectedEtfs = new Set(members.map(e => e.code));
+            }
+            selectedGroups = new Set([g]);
+          } else {
+            selectedGroups = new Set(GROUP_ORDER.filter(x => etfs.some(e => e.group === x)));
+          }
+          renderSummaryAndTabs();
+          renderCards();
+          renderChart();
+        };
+        tabBox.appendChild(b);
+      });
+    }
+
+    document.querySelectorAll("#sortTabs .tab-btn").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll("#sortTabs .tab-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        selectedSort = btn.dataset.sort;
+        renderCards();
+      };
+    });
+
+    document.querySelectorAll("#viewModeSwitch .mode-btn").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll("#viewModeSwitch .mode-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        selectedView = btn.dataset.view;
+        renderSummaryAndTabs();
+        renderCards();
+        renderChart();
+      };
+    });
+
+    function createCardElement(etf, showTag = false) {
+      const grp = etf.group || "其他";
+      const active = selectedView === "group" ? selectedGroups.has(grp) : selectedEtfs.has(etf.code);
+      const pct = Number(etf.latest_pct || 0);
+      const pctClass = pct > 0 ? "pct-up" : (pct < 0 ? "pct-down" : "pct-flat");
+      const pctText = (pct > 0 ? "+" : "") + pct.toFixed(2) + "%";
+      const aumVal = etf.latest_aum_yi ? fmtNum(etf.latest_aum_yi, 0) + "亿" : "-";
+      const shortDate = (etf.latest_share_date || "-").slice(5);
+      const obsCnt = etf.share_points_count || (etf.share_points ? etf.share_points.length : 0);
+      const shortName = etf.name.replace("沪深300ETF ", "300 ").replace("中证500ETF ", "500 ").replace("中证1000ETF ", "1000 ").replace("上证50ETF ", "50 ").replace("上证180ETF ", "180 ").replace("创业板ETF ", "创板 ").replace("科创50ETF ", "科创 ");
+
+      const card = document.createElement("div");
+      card.className = "card" + (active ? " active" : "");
+      card.title = selectedView === "group"
+        ? `${etf.name} (${etf.code}) · 汇总模式下点击切换【${grp}】板块线`
+        : `${etf.name} (${etf.code}) · 点击${active ? "隐藏" : "显示"}曲线`;
+      card.innerHTML = `
+        <div class="card-top">
+          <span class="card-name"><span class="dot" style="background:${selectedView === "group" ? (GROUP_COLORS[grp] || etf.color) : etf.color}"></span>${showTag ? shortName : etf.name}${showTag && etf.group ? `<span class="tag-mini">${etf.group}</span>` : ""}</span>
+          <span class="card-code">${etf.code}</span>
+        </div>
+        <div class="card-mid">
+          <span class="card-val">${fmtNum(etf.latest_share_yi, 1)}<span class="card-unit">亿份</span></span>
+          <span class="card-aum">${aumVal}</span>
+        </div>
+        <div class="card-sub">
+          <span>现价 ${fmtNum(etf.latest_price, 3)} <span class="${pctClass}">${pctText}</span></span>
+          <span>${shortDate} · ${obsCnt}点</span>
+        </div>
+      `;
+      card.onclick = () => {
+        if (selectedView === "group") {
+          if (selectedGroups.has(grp) && selectedGroups.size > 1) {
+            selectedGroups.delete(grp);
+          } else {
+            selectedGroups.add(grp);
+          }
+        } else {
+          if (selectedEtfs.has(etf.code) && selectedEtfs.size > 1) {
+            selectedEtfs.delete(etf.code);
+          } else {
+            selectedEtfs.add(etf.code);
+          }
+        }
+        renderSummaryAndTabs();
+        renderCards();
+        renderChart();
+      };
+      return card;
+    }
+
+    function renderCards() {
+      const container = document.getElementById("cardContainer");
+      container.innerHTML = "";
+      const allEtfs = Object.values(rawData.etfs);
+
+      if (selectedGroup === "全部" && selectedSort === "group") {
+        const board = document.createElement("div");
+        board.className = "grouped-board";
+        const groups = [...GROUP_ORDER.filter(g => allEtfs.some(e => e.group === g)), ...new Set(allEtfs.map(e => e.group || "其他").filter(g => !GROUP_ORDER.includes(g)))];
+        groups.forEach(g => {
+          const members = allEtfs
+            .filter(e => (e.group || "其他") === g)
+            .sort((a, b) => Number(b.latest_aum_yi || 0) - Number(a.latest_aum_yi || 0));
+          const grpAum = members.reduce((s, e) => s + Number(e.latest_aum_yi || 0), 0);
+          const grpColor = GROUP_COLORS[g] || members[0].color;
+          const grpActive = selectedView === "group"
+            ? selectedGroups.has(g)
+            : members.every(e => selectedEtfs.has(e.code));
+
+          const row = document.createElement("div");
+          row.className = "group-row";
+
+          const label = document.createElement("div");
+          label.className = "group-label-box" + (grpActive ? " active" : "");
+          label.style.setProperty("--grp-color", grpColor);
+          label.title = selectedView === "group" ? `点击显示/隐藏 ${g} 汇总线` : `点击全选 ${g} 板块`;
+          label.innerHTML = `
+            <div class="group-label-name"><span class="grp-dot" style="background:${grpColor}"></span>${g}</div>
+            <div class="group-label-meta">${members.length}只 · ${fmtNum(grpAum, 0)}亿元</div>
+          `;
+          label.onclick = () => {
+            if (selectedView === "group") {
+              if (selectedGroups.has(g) && selectedGroups.size > 1) selectedGroups.delete(g);
+              else selectedGroups.add(g);
+            } else {
+              selectedEtfs = new Set(members.map(e => e.code));
+            }
+            renderSummaryAndTabs();
+            renderCards();
+            renderChart();
+          };
+
+          const cardsBox = document.createElement("div");
+          cardsBox.className = "group-cards";
+          members.forEach(etf => cardsBox.appendChild(createCardElement(etf, false)));
+
+          row.appendChild(label);
+          row.appendChild(cardsBox);
+          board.appendChild(row);
+        });
+        container.appendChild(board);
+      } else {
+        const grid = document.createElement("div");
+        grid.className = "grid";
+        const filtered = allEtfs.filter(etf => selectedGroup === "全部" || (etf.group || "其他") === selectedGroup);
+        filtered.sort((a, b) => {
+          if (selectedSort === "pct") return Number(b.latest_pct || 0) - Number(a.latest_pct || 0);
+          if (selectedSort === "group") {
+            const ga = GROUP_ORDER.indexOf(a.group || "");
+            const gb = GROUP_ORDER.indexOf(b.group || "");
+            if (ga !== gb) return (ga === -1 ? 99 : ga) - (gb === -1 ? 99 : gb);
+          }
+          return Number(b.latest_aum_yi || 0) - Number(a.latest_aum_yi || 0);
+        });
+        filtered.forEach(etf => grid.appendChild(createCardElement(etf, selectedGroup === "全部")));
+        container.appendChild(grid);
+      }
+    }
+
+    function renderIndexSwitcher() {
+      const box = document.getElementById("indexSwitcher");
+      box.innerHTML = `<span class="group-label">右侧对比指数：</span>`;
+      const keys = [
+        ...INDEX_ORDER.filter(k => rawData.indices[k]),
+        ...Object.keys(rawData.indices).filter(k => !INDEX_ORDER.includes(k))
+      ];
+      keys.forEach(sym => {
+        const idx = rawData.indices[sym];
+        const btn = document.createElement("button");
+        btn.className = "btn" + (selectedIndex === sym ? " active" : "");
+        btn.textContent = idx.name;
+        btn.onclick = () => {
+          selectedIndex = sym;
+          renderIndexSwitcher();
+          renderChart();
+        };
+        box.appendChild(btn);
+      });
+    }
+
+    document.querySelectorAll("#metricSwitcher .btn").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll("#metricSwitcher .btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        selectedMetric = btn.dataset.metric;
+        renderChart();
+      };
+    });
+
+    document.querySelectorAll("#rangeSwitcher .btn").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll("#rangeSwitcher .btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        selectedRange = btn.dataset.range;
+        renderChart();
+      };
+    });
+
+    function getStartPercent(dates, rangeKey) {
+      if (rangeKey === "all" || !dates.length) return 0;
+      let targetStr = "";
+      if (rangeKey === "2017") {
+        targetStr = "2017-01-01";
+      } else {
+        const lastDateStr = dates[dates.length - 1];
+        const target = new Date(lastDateStr + "T00:00:00");
+        if (rangeKey === "3m") target.setMonth(target.getMonth() - 3);
+        else if (rangeKey === "1y") target.setFullYear(target.getFullYear() - 1);
+        else if (rangeKey === "3y") target.setFullYear(target.getFullYear() - 3);
+        else if (rangeKey === "5y") target.setFullYear(target.getFullYear() - 5);
+        targetStr = target.toISOString().slice(0, 10);
+      }
+      const pos = dates.findIndex(d => d >= targetStr);
+      if (pos <= 0) return 0;
+      return Number(((pos / (dates.length - 1)) * 100).toFixed(2));
+    }
+
+    function renderChart() {
+      const idx = rawData.indices[selectedIndex];
+      if (!idx) return;
+      const dates = idx.dates;
+      const dateIndexMap = new Map(dates.map((d, i) => [d, i]));
+      const startPct = getStartPercent(dates, selectedRange);
+      const normStartIdx = Math.floor((startPct / 100) * (dates.length - 1));
+
+      const series = [
+        {
+          name: idx.name + " (右轴)",
+          type: "line",
+          yAxisIndex: 1,
+          showSymbol: false,
+          smooth: false,
+          z: 1,
+          lineStyle: { width: 1.8, color: idx.color, type: "dashed" },
+          itemStyle: { color: idx.color },
+          data: idx.close
+        }
+      ];
+
+      const metricLabels = {
+        shares: "总份额 (亿份)",
+        aum: "基金规模 (亿元)",
+        norm: "复权净值归一 (起点=100)",
+        close: selectedView === "group" ? "板块主力ETF收盘价 (元)" : "ETF收盘价 (元)"
+      };
+
+      if (selectedView === "group") {
+        const allEtfs = Object.values(rawData.etfs);
+        const groups = [...GROUP_ORDER.filter(g => allEtfs.some(e => e.group === g)), ...new Set(allEtfs.map(e => e.group || "其他").filter(g => !GROUP_ORDER.includes(g)))];
+
+        groups.forEach(g => {
+          if (!selectedGroups.has(g)) return;
+          const members = allEtfs
+            .filter(e => (e.group || "其他") === g)
+            .sort((a, b) => Number(b.latest_aum_yi || 0) - Number(a.latest_aum_yi || 0));
+          if (!members.length) return;
+          const grpColor = GROUP_COLORS[g] || members[0].color;
+          const flagship = members[0];
+          const aligned = new Array(dates.length).fill(null);
+
+          if (selectedMetric === "shares" || selectedMetric === "aum") {
+            // 逐日对板块内已披露份额/规模的成员求和（真实值前向阶梯保持）
+            const memberMaps = members.map(etf => {
+              const srcArr = selectedMetric === "shares" ? (etf.shares || []) : (etf.aum || []);
+              const m = new Map();
+              etf.dates.forEach((d, i) => {
+                if (srcArr[i] !== null && srcArr[i] !== undefined) m.set(d, Number(srcArr[i]));
+              });
+              return m;
+            });
+            const running = new Array(members.length).fill(null);
+            for (let pos = 0; pos < dates.length; pos++) {
+              const d = dates[pos];
+              let sum = 0;
+              let cnt = 0;
+              for (let mi = 0; mi < members.length; mi++) {
+                const v = memberMaps[mi].get(d);
+                if (v !== undefined) running[mi] = v;
+                if (running[mi] !== null) {
+                  sum += running[mi];
+                  cnt++;
+                }
+              }
+              if (cnt > 0) aligned[pos] = Number(sum.toFixed(2));
+            }
+            series.push({
+              name: `${g} (${members.length}只)`,
+              type: "line",
+              yAxisIndex: 0,
+              step: "end",
+              showSymbol: false,
+              lineStyle: { width: 2.3, color: grpColor },
+              itemStyle: { color: grpColor },
+              connectNulls: true,
+              data: aligned
+            });
+          } else if (selectedMetric === "norm") {
+            // 复权归一：取区间起点已上市成员按最新规模加权平均（否则回退板块主力ETF）
+            const memberMeta = members.map(etf => {
+              const src = (etf.hfq_close && etf.hfq_close.length) ? etf.hfq_close : etf.close;
+              const m = new Map();
+              etf.dates.forEach((d, i) => { if (src[i] > 0) m.set(d, Number(src[i])); });
+              let baseAtStart = null;
+              for (let p = normStartIdx; p < Math.min(dates.length, normStartIdx + 10); p++) {
+                const v = m.get(dates[p]);
+                if (v) { baseAtStart = v; break; }
+              }
+              return { etf, map: m, base: baseAtStart, weight: Math.max(1, Number(etf.latest_aum_yi || 1)) };
+            });
+            const activeMeta = memberMeta.filter(x => x.base !== null);
+            const useMeta = activeMeta.length ? activeMeta : [memberMeta[0]];
+            if (!activeMeta.length) {
+              const firstSrc = (flagship.hfq_close && flagship.hfq_close.length) ? flagship.hfq_close : flagship.close;
+              useMeta[0].base = firstSrc.find(v => v > 0) || 1;
+            }
+            for (let pos = 0; pos < dates.length; pos++) {
+              const d = dates[pos];
+              let wSum = 0;
+              let wTot = 0;
+              useMeta.forEach(item => {
+                const v = item.map.get(d);
+                if (v !== undefined && item.base > 0) {
+                  wSum += (v / item.base) * 100 * item.weight;
+                  wTot += item.weight;
+                }
+              });
+              if (wTot > 0) aligned[pos] = Number((wSum / wTot).toFixed(2));
+            }
+            series.push({
+              name: `${g} 综合净值`,
+              type: "line",
+              yAxisIndex: 0,
+              showSymbol: false,
+              lineStyle: { width: 2.2, color: grpColor },
+              itemStyle: { color: grpColor },
+              data: aligned
+            });
+          } else {
+            // 收盘价不可直接相加，板块汇总模式下展示主力ETF价格作为代表
+            const fmap = new Map();
+            flagship.dates.forEach((d, i) => fmap.set(d, flagship.close[i]));
+            for (let pos = 0; pos < dates.length; pos++) {
+              const v = fmap.get(dates[pos]);
+              if (v !== undefined) aligned[pos] = v;
+            }
+            series.push({
+              name: `${g} (主力${flagship.code})`,
+              type: "line",
+              yAxisIndex: 0,
+              showSymbol: false,
+              lineStyle: { width: 2.1, color: grpColor },
+              itemStyle: { color: grpColor },
+              data: aligned
+            });
+          }
+        });
+      } else {
+      selectedEtfs.forEach(code => {
+        const etf = rawData.etfs[code];
+        if (!etf) return;
+        const aligned = new Array(dates.length).fill(null);
+
+        if (selectedMetric === "shares" || selectedMetric === "aum") {
+          const srcArr = selectedMetric === "shares" ? (etf.shares || []) : (etf.aum || []);
+          etf.dates.forEach((d, i) => {
+            const pos = dateIndexMap.get(d);
+            if (pos !== undefined && srcArr[i] !== undefined) {
+              aligned[pos] = srcArr[i];
+            }
+          });
+          series.push({
+            name: etf.name,
+            type: "line",
+            yAxisIndex: 0,
+            step: "end",
+            showSymbol: false,
+            lineStyle: { width: 2.2, color: etf.color },
+            itemStyle: { color: etf.color },
+            connectNulls: true,
+            data: aligned
+          });
+        } else if (selectedMetric === "norm") {
+          const srcArr = (etf.hfq_close && etf.hfq_close.length)
+            ? etf.hfq_close
+            : ((etf.qfq_close && etf.qfq_close.length) ? etf.qfq_close : etf.close);
+          const etfNormMap = new Map();
+          etf.dates.forEach((d, i) => etfNormMap.set(d, srcArr[i]));
+          let base = null;
+          for (let pos = normStartIdx; pos < dates.length; pos++) {
+            const v = etfNormMap.get(dates[pos]);
+            if (v !== undefined && v !== null && v > 0) { base = v; break; }
+          }
+          if (!base) base = srcArr.find(v => v > 0) || 1;
+          etf.dates.forEach((d, i) => {
+            const pos = dateIndexMap.get(d);
+            if (pos !== undefined && srcArr[i] !== undefined && srcArr[i] !== null) {
+              aligned[pos] = Number(((srcArr[i] / base) * 100).toFixed(2));
+            }
+          });
+          series.push({
+            name: etf.name,
+            type: "line",
+            yAxisIndex: 0,
+            showSymbol: false,
+            lineStyle: { width: 2.1, color: etf.color },
+            itemStyle: { color: etf.color },
+            data: aligned
+          });
+        } else {
+          etf.dates.forEach((d, i) => {
+            const pos = dateIndexMap.get(d);
+            if (pos !== undefined) aligned[pos] = etf.close[i];
+          });
+          series.push({
+            name: etf.name,
+            type: "line",
+            yAxisIndex: 0,
+            showSymbol: false,
+            lineStyle: { width: 2.1, color: etf.color },
+            itemStyle: { color: etf.color },
+            data: aligned
+          });
+        }
+      });
+      }
+
+      const unitSuffix = {
+        shares: " 亿份",
+        aum: " 亿元",
+        norm: "",
+        close: " 元"
+      }[selectedMetric];
+
+      chart.setOption({
+        animationDuration: 200,
+        tooltip: {
+          trigger: "axis",
+          axisPointer: { type: "cross", lineStyle: { color: "#94a3b8" } },
+          formatter: params => {
+            if (!params || !params.length) return "";
+            const lines = [`<div style="font-weight:600;margin-bottom:4px;">${params[0].axisValue}</div>`];
+            params.forEach(p => {
+              const isIdx = p.seriesIndex === 0;
+              const val = (p.value === null || p.value === undefined)
+                ? "-"
+                : fmtNum(p.value, isIdx ? 2 : (selectedMetric === "close" ? 3 : 2)) + (isIdx ? " 点" : unitSuffix);
+              lines.push(
+                `<div style="display:flex;justify-content:space-between;gap:16px;font-size:12px;">` +
+                `<span>${p.marker}${p.seriesName}</span>` +
+                `<span style="font-weight:600;font-variant-numeric:tabular-nums;">${val}</span>` +
+                `</div>`
+              );
+            });
+            return lines.join("");
+          }
+        },
+        legend: { top: 2, left: "center", padding: [0, 24], type: "scroll", textStyle: { fontSize: 12 } },
+        grid: { left: 68, right: 68, top: 64, bottom: 64 },
+        xAxis: {
+          type: "category",
+          data: dates,
+          boundaryGap: false,
+          axisLabel: { color: "#64748b", fontSize: 11 }
+        },
+        yAxis: [
+          {
+            type: "value",
+            name: metricLabels[selectedMetric],
+            nameGap: 14,
+            nameTextStyle: { color: "#475569", fontSize: 11, align: "left", padding: [0, 0, 0, -28] },
+            scale: true,
+            axisLabel: { color: "#64748b", fontSize: 11 },
+            splitLine: { lineStyle: { color: "#f1f5f9" } }
+          },
+          {
+            type: "value",
+            name: idx.name + " (点)",
+            nameGap: 14,
+            nameTextStyle: { color: "#475569", fontSize: 11, align: "right", padding: [0, -28, 0, 0] },
+            scale: true,
+            axisLabel: { color: "#64748b", fontSize: 11 },
+            splitLine: { show: false }
+          }
+        ],
+        dataZoom: [
+          { type: "inside", start: startPct, end: 100 },
+          { type: "slider", bottom: 12, height: 22, start: startPct, end: 100, borderColor: "#e2e8f0" }
+        ],
+        series
+      }, true);
+    }
+
+    chartEl.addEventListener("dblclick", () => {
+      selectedRange = "all";
+      document.querySelectorAll("#rangeSwitcher .btn").forEach(b => {
+        b.classList.toggle("active", b.dataset.range === "all");
+      });
+      renderChart();
+    });
+
+    document.getElementById("fileInput").addEventListener("change", e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          rawData = JSON.parse(ev.target.result);
+          hideError();
+          updateHeader();
+          document.getElementById("updateInfo").textContent += "（手动导入）";
+          renderUI();
+        } catch (err) {
+          showError("JSON 解析失败：" + err.message);
+        }
+      };
+      reader.readAsText(file, "utf-8");
+    });
+
+    window.addEventListener("resize", () => chart.resize());
+    loadData();
+  </script>
+</body>
+</html>
