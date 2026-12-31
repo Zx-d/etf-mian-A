@@ -1,0 +1,32 @@
+name: Daily Update ETF Data
+
+on:
+  schedule:
+    # 工作日北京时间 18:30（UTC 10:30）自动更新
+    - cron: '30 10 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-data:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run fetch script (zero external deps)
+        run: python fetch_etf_real_data.py
+
+      - name: Commit and push updated data
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          git add etf_data.json
+          git diff --quiet && git diff --staged --quiet || (git commit -m "chore: auto update ETF & index data $(TZ=Asia/Shanghai date +'%Y-%m-%d')" && git push)
