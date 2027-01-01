@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>重点 ETF 份额 vs A股核心指数</title>
-  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+  <title>A股国家队看板 — 重点 ETF 份额 vs 核心指数</title>
+  <script src="./echarts.min.js"></script>
   <style>
     :root {
       --bg: #f4f6f9;
@@ -164,9 +164,11 @@
       .group-cards, .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (max-width: 720px) {
+      body { padding: 12px 12px 24px; }
       .group-row { grid-template-columns: 1fr; }
       .group-cards, .grid { grid-template-columns: 1fr; }
       .divider-v { display: none; }
+      .chart-box { height: 380px; padding: 10px 6px 8px; }
     }
     .card {
       background: var(--card);
@@ -298,7 +300,7 @@
   <div class="container">
     <div class="header">
       <div class="title">
-        <h1>重点 ETF 份额 vs A股核心指数</h1>
+        <h1>A股国家队看板</h1>
         <p id="updateInfo">正在加载真实数据...</p>
       </div>
       <div class="controls">
@@ -389,7 +391,16 @@
     };
     const INDEX_ORDER = ["sh000001", "sh000300", "sh000016", "sz399006", "sh000688", "sh000905"];
     const chartEl = document.getElementById("chart");
-    const chart = echarts.init(chartEl);
+    let chart = null;
+    try {
+      if (typeof echarts !== "undefined" && echarts.init) {
+        chart = echarts.init(chartEl);
+      } else {
+        showError("图表组件 echarts.min.js 未加载成功，请确认仓库中已上传 echarts.min.js 后刷新页面。");
+      }
+    } catch (e) {
+      showError("图表初始化失败：" + e.message);
+    }
 
     function showError(msg) {
       const el = document.getElementById("errorBanner");
@@ -680,6 +691,7 @@
     }
 
     function renderChart() {
+      if (!chart) return;
       const idx = rawData.indices[selectedIndex];
       if (!idx) return;
       const dates = idx.dates;
@@ -980,7 +992,7 @@
       reader.readAsText(file, "utf-8");
     });
 
-    window.addEventListener("resize", () => chart.resize());
+    window.addEventListener("resize", () => { if (chart) chart.resize(); });
     loadData();
   </script>
 </body>
